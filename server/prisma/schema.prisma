@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FormStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  forms     Form[]
+  createdAt DateTime @default(now())
+}
+
+model Form {
+  id          String         @id @default(cuid())
+  ownerId     String
+  owner       User           @relation(fields: [ownerId], references: [id])
+  slug        String         @unique
+  title       String
+  status      FormStatus     @default(DRAFT)
+  schema      Json
+  responses   FormResponse[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([ownerId, status])
+}
+
+model FormResponse {
+  id          String   @id @default(cuid())
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers     Json
+  respondent  String?
+  submittedAt DateTime @default(now())
+
+  @@index([formId, submittedAt])
+}
+
+// Production JSONB examples:
+// CREATE INDEX form_response_answers_gin_idx ON "FormResponse" USING GIN (answers);
+// Query choice answers with answers @> '{"questionId":"value"}' depending on answer shape.
